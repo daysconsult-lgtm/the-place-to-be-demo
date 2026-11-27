@@ -227,15 +227,21 @@
       letter-spacing: -.005em;
     }
     .accueil h1 .ligne-feu { color: var(--feu); display: block; }
+    /* Le mot ne prend que sa largeur : la lueur, les étincelles et les marques du grill se calent dessus */
+    .accueil h1 .ligne-feu.grille { display: inline-block; }
 
     /* « Grille. » : la braise chauffe, la grille marque le mot, les étincelles montent.
        Chaque effet reste sobre et s'arrête si la personne préfère moins de mouvement. */
     .grille {
       position: relative;
       display: inline-block;
+      isolation: isolate; /* la lueur reste derrière les lettres, sans passer sous la page */
       animation: chauffe 2.6s ease-in-out infinite alternate;
     }
-    .grille .barres {
+    /* Marques du grill retirées : en carrés blancs, elles faisaient une ligne pointillée bon marché ;
+       la lueur et les étincelles portent l'idée du grill. */
+    .grille .barres { display: none; }
+    .grille .barres-ancien {
       position: absolute;
       left: 0;
       right: 0;
@@ -246,40 +252,49 @@
       transform: scaleX(0);
       animation: marque 1s .4s cubic-bezier(.2, .7, .2, 1) forwards;
     }
-    .grille .braises { position: absolute; left: 0; right: 0; bottom: 0; height: 1.2em; pointer-events: none; }
-    .grille .braises i {
+    /* Étincelles : dessinées par le script dans ce canevas, posé sur le mot et qui déborde vers le haut */
+    .grille .etincelles {
       position: absolute;
-      bottom: 0;
-      width: .09em;
-      height: .09em;
-      border-radius: 50%;
-      background: #ffa33a;
-      box-shadow: 0 0 .25em #ff7a1c;
-      opacity: 0;
-      animation: monte 3.2s ease-in infinite;
+      left: -12%;
+      width: 124%;
+      bottom: -.15em;
+      height: 2.6em;
+      pointer-events: none;
     }
-    .grille .braises i:nth-child(1) { left: 8%;  animation-delay: 0s; }
-    .grille .braises i:nth-child(2) { left: 26%; animation-delay: .5s; }
-    .grille .braises i:nth-child(3) { left: 41%; animation-delay: 1.1s; }
-    .grille .braises i:nth-child(4) { left: 58%; animation-delay: .3s; }
-    .grille .braises i:nth-child(5) { left: 72%; animation-delay: 1.6s; }
-    .grille .braises i:nth-child(6) { left: 86%; animation-delay: .8s; }
-    .grille .braises i:nth-child(7) { left: 17%; animation-delay: 2s; }
-    .grille .braises i:nth-child(8) { left: 64%; animation-delay: 2.4s; }
+    /* Lueur de braise sous le mot : une lumière orange qui respire de façon irrégulière */
+    .grille::before {
+      content: "";
+      position: absolute;
+      left: -6%;
+      right: -6%;
+      bottom: .02em;
+      height: .6em;
+      background: radial-gradient(ellipse 50% 70% at 50% 100%, rgba(255, 130, 30, .6), rgba(232, 32, 48, .25) 55%, transparent 78%);
+      filter: blur(.1em);
+      opacity: 0;
+      pointer-events: none;
+      z-index: -1;
+      animation: braise 3.7s ease-in-out 1s infinite;
+    }
+    @keyframes braise {
+      0%   { opacity: .55; }
+      18%  { opacity: .85; }
+      31%  { opacity: .62; }
+      47%  { opacity: .95; }
+      63%  { opacity: .7; }
+      82%  { opacity: .9; }
+      100% { opacity: .55; }
+    }
     @keyframes chauffe {
       from { text-shadow: 0 0 0 rgba(255, 122, 28, 0); }
       to   { text-shadow: 0 0 .35em rgba(255, 122, 28, .45), 0 0 .8em rgba(232, 32, 48, .3); }
     }
     @keyframes marque { to { transform: scaleX(1); } }
-    @keyframes monte {
-      0%   { transform: translate(0, 0) scale(1); opacity: 0; }
-      15%  { opacity: 1; }
-      100% { transform: translate(.4em, -3em) scale(.3); opacity: 0; }
-    }
     @media (prefers-reduced-motion: reduce) {
-      .grille, .grille .barres, .grille .braises i { animation: none; }
+      .grille, .grille .barres { animation: none; }
       .grille .barres { transform: scaleX(1); }
-      .grille .braises { display: none; }
+      .grille .etincelles { display: none; }
+      .grille::before { animation: none; opacity: .7; }
     }
     .accueil h1 .ligne-contour {
       display: block;
@@ -805,7 +820,7 @@
       <div>
         <h1>
           <span class="ligne-contour">Ça</span>
-          <span class="ligne-feu grille">Grille.<span class="barres" aria-hidden="true"></span><span class="braises" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></span>
+          <span class="ligne-feu grille">Grille.<span class="barres" aria-hidden="true"></span><canvas class="etincelles" aria-hidden="true"></canvas></span>
           <span>Devant toi.</span>
         </h1>
         <p class="intro">Gyros, kefta, merguez, brochettes, pittas et frites. Coupés et grillés à la commande, servis vite, à manger sur place ou à emporter.</p>
@@ -1090,6 +1105,82 @@
         corps.inert = !ouvert;
         bouton.textContent = ouvert ? 'Fermer le menu ↑' : 'Voir tout le menu ↓';
       });
+    })();
+    (function () {
+      // Étincelles au-dessus de « Grille. » : de petites braises qui montent avec l'air chaud,
+      // dérivent, scintillent et s'éteignent. Arrêtées hors écran, onglet caché ou mouvement réduit.
+      var toile = document.querySelector('.etincelles');
+      if (!toile || !toile.getContext) return;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      var ctx = toile.getContext('2d');
+      var dpr = Math.min(window.devicePixelRatio || 1, 2);
+      var L = 0, H = 0, braises = [], visible = true, enCours = false, dernier = 0, depart = performance.now();
+      var maxi = window.matchMedia('(max-width: 720px)').matches ? 26 : 46;
+
+      function taille() {
+        L = toile.offsetWidth; H = toile.offsetHeight; // tailles sans l'effet d'entrée (inclinaison)
+        toile.width = Math.round(L * dpr); toile.height = Math.round(H * dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      }
+      function nouvelle() {
+        var vie = 1.4 + Math.random() * 2.2; // secondes
+        return {
+          x: L * (.1 + Math.random() * .8),          // le long du mot (le canevas déborde de 12 % de chaque côté)
+          y: H - Math.random() * H * .12,
+          vx: (Math.random() - .5) * 14,
+          vy: -(H * .22 + Math.random() * H * .38),  // vitesse de montée, proportionnelle à la taille du titre
+          r: .6 + Math.pow(Math.random(), 2.2) * 2.1, // surtout de petites, quelques grosses
+          t: 0, vie: vie,
+          phase: Math.random() * 6.28,
+          scint: 6 + Math.random() * 10
+        };
+      }
+      function couleur(k) { // k : 0 (naissance, presque blanc) → 1 (éteinte, rouge sombre)
+        var r = 255, g = Math.round(236 - 190 * k), b = Math.round(190 - 175 * Math.min(1, k * 1.6));
+        return r + ',' + g + ',' + b;
+      }
+      function image(t) {
+        if (!enCours) return;
+        if (!visible || document.hidden) { enCours = false; return; }
+        var dt = Math.min(.05, (t - dernier) / 1000 || 0); dernier = t;
+        // montée en douceur après l'arrivée du titre, puis un flux régulier
+        var age = (t - depart) / 1000;
+        var cible = age < 1 ? 0 : Math.min(maxi, Math.round(maxi * (age - 1) / 1.5));
+        if (braises.length < cible && Math.random() < .5) braises.push(nouvelle());
+
+        ctx.clearRect(0, 0, L, H);
+        ctx.globalCompositeOperation = 'lighter';
+        for (var i = braises.length - 1; i >= 0; i--) {
+          var p = braises[i];
+          p.t += dt;
+          var k = p.t / p.vie;
+          if (k >= 1 || p.y < -10) { braises[i] = nouvelle(); continue; }
+          // l'air chaud fait onduler la trajectoire, et la braise ralentit en refroidissant
+          p.vx += Math.sin(p.t * 2.3 + p.phase) * 18 * dt;
+          p.x += p.vx * dt;
+          p.y += p.vy * dt * (1 - k * .45);
+          var a = (k < .12 ? k / .12 : 1 - (k - .12) / .88);
+          a *= .75 + .25 * Math.sin(p.t * p.scint + p.phase); // scintillement
+          var c = couleur(k), r = p.r * (1 - k * .5);
+          ctx.fillStyle = 'rgba(' + c + ',' + (a * .18).toFixed(3) + ')';
+          ctx.beginPath(); ctx.arc(p.x, p.y, r * 3.2, 0, 6.283); ctx.fill(); // halo
+          ctx.fillStyle = 'rgba(' + c + ',' + a.toFixed(3) + ')';
+          ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.283); ctx.fill();   // cœur
+        }
+        requestAnimationFrame(image);
+      }
+      function lancer() {
+        if (enCours || !visible || document.hidden) return;
+        enCours = true; dernier = performance.now();
+        requestAnimationFrame(image);
+      }
+      taille();
+      window.addEventListener('resize', taille);
+      document.addEventListener('visibilitychange', lancer);
+      if ('IntersectionObserver' in window) {
+        new IntersectionObserver(function (e) { visible = e[0].isIntersecting; lancer(); }).observe(document.querySelector('.accueil'));
+      }
+      lancer();
     })();
     (function () {
       // Carrousel d'avis : la carte la plus proche du centre est « active » ;
