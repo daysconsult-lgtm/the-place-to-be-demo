@@ -290,11 +290,56 @@
       to   { text-shadow: 0 0 .35em rgba(255, 122, 28, .45), 0 0 .8em rgba(232, 32, 48, .3); }
     }
     @keyframes marque { to { transform: scaleX(1); } }
+
+    /* Les lettres brûlent : une copie du mot, posée pile dessus, ne laisse voir que des zones chaudes
+       (jaune-orange) et des zones qui refroidissent (rouge sombre). Elles dérivent à des vitesses
+       différentes, donc la couleur du mot change sans arrêt, sans motif qui se répète. */
+    .grille .flamme {
+      position: absolute;
+      left: 0;
+      top: 0;
+      pointer-events: none;
+      text-shadow: none;
+      color: transparent;
+      -webkit-text-fill-color: transparent;
+      background-image:
+        radial-gradient(closest-side, rgba(255, 226, 140, .95), rgba(255, 132, 28, .75) 45%, transparent),
+        radial-gradient(closest-side, rgba(255, 150, 40, .85), rgba(255, 90, 20, .5) 50%, transparent),
+        radial-gradient(closest-side, rgba(70, 0, 6, .7), transparent),
+        linear-gradient(to top, rgba(255, 170, 60, .7), rgba(255, 100, 25, .25) 30%, transparent 55%);
+      background-size: 1.7em 1.3em, 2.6em 1.6em, 2.2em 1.1em, 100% 100%;
+      background-repeat: repeat-x, repeat-x, repeat-x, no-repeat;
+      background-position: 0 .55em, 0 .2em, 0 -.1em, 0 0;
+      -webkit-background-clip: text;
+      background-clip: text;
+      opacity: 0;
+      animation: apparait 1.2s ease-out 1.3s forwards,
+                 coule 9s linear 1.3s infinite,
+                 vacille 4.3s ease-in-out 2.5s infinite;
+    }
+    /* Déplacement d'un nombre entier de motifs : la boucle ne se voit pas */
+    @keyframes coule {
+      from { background-position: 0 .55em, 0 .2em, 0 -.1em, 0 0; }
+      50%  { background-position: 1.7em .4em, -1.3em .3em, 1.1em -.05em, 0 0; }
+      to   { background-position: 3.4em .55em, -2.6em .2em, 2.2em -.1em, 0 0; }
+    }
+    @keyframes apparait { to { opacity: .9; } }
+    /* Respiration irrégulière, comme une braise sur laquelle passe de l'air */
+    @keyframes vacille {
+      0%   { opacity: .9; }
+      14%  { opacity: .6; }
+      29%  { opacity: 1; }
+      43%  { opacity: .72; }
+      61%  { opacity: .95; }
+      78%  { opacity: .55; }
+      100% { opacity: .9; }
+    }
     @media (prefers-reduced-motion: reduce) {
       .grille, .grille .barres { animation: none; }
       .grille .barres { transform: scaleX(1); }
       .grille .etincelles { display: none; }
       .grille::before { animation: none; opacity: .7; }
+      .grille .flamme { animation: none; opacity: .75; }
     }
     .accueil h1 .ligne-contour {
       display: block;
@@ -820,7 +865,7 @@
       <div>
         <h1>
           <span class="ligne-contour">Ça</span>
-          <span class="ligne-feu grille">Grille.<span class="barres" aria-hidden="true"></span><canvas class="etincelles" aria-hidden="true"></canvas></span>
+          <span class="ligne-feu grille">Grille.<span class="flamme" aria-hidden="true">Grille.</span><span class="barres" aria-hidden="true"></span><canvas class="etincelles" aria-hidden="true"></canvas></span>
           <span>Devant toi.</span>
         </h1>
         <p class="intro">Gyros, kefta, merguez, brochettes, pittas et frites. Coupés et grillés à la commande, servis vite, à manger sur place ou à emporter.</p>
@@ -1116,6 +1161,9 @@
       var dpr = Math.min(window.devicePixelRatio || 1, 2);
       var L = 0, H = 0, braises = [], visible = true, enCours = false, dernier = 0, depart = performance.now();
       var maxi = window.matchMedia('(max-width: 720px)').matches ? 26 : 46;
+      // Crépitement : de temps en temps le bois « claque » et projette une gerbe d'éclats rapides
+      // qui retombent sous leur poids. Intervalles irréguliers, parfois deux claquements rapprochés.
+      var eclats = [], flashs = [], prochainPop = 1.8, parPop = maxi < 40 ? 7 : 11;
 
       function taille() {
         L = toile.offsetWidth; H = toile.offsetHeight; // tailles sans l'effet d'entrée (inclinaison)
@@ -1167,7 +1215,48 @@
           ctx.fillStyle = 'rgba(' + c + ',' + a.toFixed(3) + ')';
           ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 6.283); ctx.fill();   // cœur
         }
+        crepite(age, dt);
         requestAnimationFrame(image);
+      }
+      function pop() {
+        var ox = L * (.18 + Math.random() * .64), oy = H * (.62 + Math.random() * .26);
+        var n = Math.round(parPop * (.5 + Math.random() * .7));
+        flashs.push({ x: ox, y: oy, t: 0 });
+        for (var j = 0; j < n; j++) {
+          var ang = -Math.PI / 2 + (Math.random() - .5) * 1.9;  // surtout vers le haut, en éventail
+          var v = H * (.8 + Math.random() * 1.1);
+          eclats.push({ x: ox, y: oy, vx: Math.cos(ang) * v, vy: Math.sin(ang) * v, t: 0, vie: .25 + Math.random() * .4, w: 1 + Math.random() * 1.1 });
+        }
+      }
+      function crepite(age, dt) {
+        if (age > prochainPop) {
+          pop();
+          // la plupart du temps une pause, parfois un second claquement tout de suite après
+          prochainPop = age + (Math.random() < .25 ? .08 + Math.random() * .12 : .35 + Math.random() * 1.3);
+        }
+        for (var f = flashs.length - 1; f >= 0; f--) { // petit éclair au point qui claque
+          var fl = flashs[f]; fl.t += dt;
+          if (fl.t > .09) { flashs.splice(f, 1); continue; }
+          var fa = 1 - fl.t / .09;
+          var grad = ctx.createRadialGradient(fl.x, fl.y, 0, fl.x, fl.y, H * .14);
+          grad.addColorStop(0, 'rgba(255,240,200,' + (fa * .7).toFixed(3) + ')');
+          grad.addColorStop(1, 'rgba(255,120,30,0)');
+          ctx.fillStyle = grad;
+          ctx.beginPath(); ctx.arc(fl.x, fl.y, H * .14, 0, 6.283); ctx.fill();
+        }
+        ctx.lineCap = 'round';
+        for (var e = eclats.length - 1; e >= 0; e--) {
+          var s = eclats[e]; s.t += dt;
+          var k = s.t / s.vie;
+          if (k >= 1) { eclats.splice(e, 1); continue; }
+          s.vy += H * 3 * dt;                 // l'éclat retombe sous son poids
+          s.vx *= 1 - 1.5 * dt; s.vy *= 1 - 1.5 * dt;
+          s.x += s.vx * dt; s.y += s.vy * dt;
+          // trait court dans le sens de la course : c'est ce qui donne l'impression de vitesse
+          ctx.strokeStyle = 'rgba(' + couleur(k * .7) + ',' + (1 - k * k).toFixed(3) + ')';
+          ctx.lineWidth = s.w * (1 - k * .6);
+          ctx.beginPath(); ctx.moveTo(s.x - s.vx * .035, s.y - s.vy * .035); ctx.lineTo(s.x, s.y); ctx.stroke();
+        }
       }
       function lancer() {
         if (enCours || !visible || document.hidden) return;
