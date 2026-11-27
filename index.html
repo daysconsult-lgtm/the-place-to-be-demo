@@ -1030,7 +1030,7 @@
     <section class="infos-section" id="infos">
       <div class="infos-grille">
         <div>
-          <h2 class="revele titre">Passe<br>nous voir.</h2>
+          <h2 class="revele titre">Passe <br>nous voir.</h2>
           <p class="gros revele" style="--d:.08s">Rond-Point de la Cité Jardin 6<br>1090 Jette</p>
           <div class="boutons revele boing">
             <a class="bouton bouton-noir" href="https://www.google.com/maps/search/?api=1&amp;query=Rond-Point+de+la+Cit%C3%A9+Jardin+6%2C+1090+Jette" target="_blank" rel="noopener">Itinéraire</a>
@@ -1160,12 +1160,15 @@
       if (!('IntersectionObserver' in window)) return;
       var blocs = document.querySelectorAll('.revele');
       document.documentElement.classList.add('js-anim');
+      // Un bloc « imprimé » est entièrement masqué au départ : le navigateur le croit alors invisible
+      // et ne le signale jamais. On surveille donc son parent, qui n'est pas masqué.
+      var cibles = new Map();
       var obs = new IntersectionObserver(function (entrees) {
         entrees.forEach(function (e) {
           if (!e.isIntersecting) return;
-          var el = e.target;
+          obs.unobserve(e.target);
+          var el = cibles.get(e.target) || e.target;
           el.classList.add('vu');
-          obs.unobserve(el);
           // Le masque de l'effet « ticket imprimé » est retiré dès la fin de l'effet (filet de sécurité : 1,5 s)
           if (el.classList.contains('imprime')) {
             var finir = function () { el.classList.add('fini'); };
@@ -1174,7 +1177,11 @@
           }
         });
       }, { rootMargin: '0px 0px -10% 0px', threshold: 0.12 });
-      blocs.forEach(function (b) { obs.observe(b); });
+      blocs.forEach(function (b) {
+        var cible = b.classList.contains('imprime') ? b.parentElement : b;
+        if (cible !== b) cibles.set(cible, b);
+        obs.observe(cible);
+      });
     })();
   </script>
 
