@@ -71,16 +71,6 @@
     .bouton, .derouler, nav.liens a { touch-action: manipulation; -webkit-user-select: none; user-select: none; }
     :focus-visible { outline: 3px solid var(--feu); outline-offset: 3px; }
 
-    /* Bandeau maquette : à garder tant que le commerçant n'a pas signé */
-    .bandeau {
-      background: #f5c518;
-      color: #1a1a1a;
-      text-align: center;
-      font-weight: 600;
-      padding: .55rem 1rem;
-      font-size: .88rem;
-    }
-
     /* Bande défilante : le nom des produits, comme sur le grill */
     .bande {
       background: var(--feu);
@@ -710,6 +700,8 @@
     .pied-carte:focus-visible { border-color: var(--feu); background: rgba(232,32,48,.08); }
     @media (hover: hover) and (pointer: fine) { .pied-carte:hover { border-color: var(--feu); background: rgba(232,32,48,.08); } }
     .pied-adresse { display: block; color: var(--texte); line-height: 1.5; }
+    /* Mention discrète remplaçant le bandeau jaune (retiré à la demande de Soufiane le 28/11/2026) */
+    .pied-note { max-width: 1280px; margin: 2rem auto 0; font-size: .72rem; color: rgba(255, 255, 255, .38); }
     .pied-lien { display: inline-block; margin-top: .6rem; color: var(--feu); text-decoration: underline; text-underline-offset: 3px; }
     @media (max-width: 720px) {
       .pied-grille { grid-template-columns: 1fr; gap: 1.8rem; }
@@ -845,7 +837,6 @@
 </head>
 <body>
 
-  <div class="bandeau" role="note">Maquette proposée, non publiée. Ce site n'est pas en ligne tant que le commerçant n'a pas validé.</div>
 
   <header class="haut">
     <a class="marque" href="#accueil">
@@ -1130,6 +1121,7 @@
         <a href="https://www.takeaway.com/be/menu/the-place-to-be" target="_blank" rel="noopener">Commander en ligne</a>
       </div>
     </div>
+    <p class="pied-note">Proposition de site présentée au commerce, en attente de sa validation.</p>
   </footer>
 
   <script>
